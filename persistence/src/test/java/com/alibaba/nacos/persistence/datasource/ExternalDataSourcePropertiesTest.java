@@ -16,6 +16,7 @@
 
 package com.alibaba.nacos.persistence.datasource;
 
+import com.alibaba.nacos.persistence.constants.PersistenceConstant;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
@@ -26,14 +27,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class ExternalDataSourcePropertiesTest {
-    
+
     @SuppressWarnings("checkstyle:linelength")
     public static final String JDBC_URL = "jdbc:mysql://127.0.0.1:3306/nacos_devtest?characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useUnicode=true&useSSL=false&serverTimezone=UTC";
-    
+
+    public static final String POSTGRESQL_JDBC_URL = "jdbc:postgresql://127.0.0.1:5432/nacos?sslmode=disable&stringtype=unspecified";
+
     public static final String PASSWORD = "nacos";
-    
+
     public static final String USERNAME = "nacos_devtest";
-    
+
     @Test
     void externalDatasourceNormally() {
         HikariDataSource expectedDataSource = new HikariDataSource();
@@ -49,14 +52,14 @@ public class ExternalDataSourcePropertiesTest {
             assertEquals(dataSource.getJdbcUrl(), expectedDataSource.getJdbcUrl());
             assertEquals(dataSource.getUsername(), expectedDataSource.getUsername());
             assertEquals(dataSource.getPassword(), expectedDataSource.getPassword());
-            
+
         }));
         assertEquals(1, dataSources.size());
     }
-    
+
     @Test
     void externalDatasourceToAssertMultiJdbcUrl() {
-        
+
         HikariDataSource expectedDataSource = new HikariDataSource();
         expectedDataSource.setJdbcUrl(JDBC_URL);
         expectedDataSource.setUsername(USERNAME);
@@ -71,14 +74,14 @@ public class ExternalDataSourcePropertiesTest {
             assertEquals(dataSource.getJdbcUrl(), expectedDataSource.getJdbcUrl());
             assertEquals(dataSource.getUsername(), expectedDataSource.getUsername());
             assertEquals(dataSource.getPassword(), expectedDataSource.getPassword());
-            
+
         }));
         assertEquals(2, dataSources.size());
     }
-    
+
     @Test
     void externalDatasourceToAssertMultiPasswordAndUsername() {
-        
+
         HikariDataSource expectedDataSource = new HikariDataSource();
         expectedDataSource.setJdbcUrl(JDBC_URL);
         expectedDataSource.setUsername(USERNAME);
@@ -95,11 +98,11 @@ public class ExternalDataSourcePropertiesTest {
             assertEquals(dataSource.getJdbcUrl(), expectedDataSource.getJdbcUrl());
             assertEquals(dataSource.getUsername(), expectedDataSource.getUsername());
             assertEquals(dataSource.getPassword(), expectedDataSource.getPassword());
-            
+
         }));
         assertEquals(2, dataSources.size());
     }
-    
+
     @Test
     void externalDatasourceToAssertMinIdle() {
         MockEnvironment environment = new MockEnvironment();
@@ -113,22 +116,22 @@ public class ExternalDataSourcePropertiesTest {
         }));
         assertEquals(1, dataSources.size());
     }
-    
+
     @Test
     void externalDatasourceFailureWithLarkInfo() {
         assertThrows(IllegalArgumentException.class, () -> {
-            
+
             MockEnvironment environment = new MockEnvironment();
             new ExternalDataSourceProperties().build(environment, null);
-            
+
         });
-        
+
     }
-    
+
     @Test
     void externalDatasourceFailureWithErrorInfo() {
         assertThrows(IllegalArgumentException.class, () -> {
-            
+
             HikariDataSource expectedDataSource = new HikariDataSource();
             expectedDataSource.setJdbcUrl(JDBC_URL);
             expectedDataSource.setUsername(USERNAME);
@@ -143,9 +146,38 @@ public class ExternalDataSourcePropertiesTest {
                 assertEquals(dataSource.getJdbcUrl(), expectedDataSource.getJdbcUrl());
                 assertEquals(dataSource.getUsername(), expectedDataSource.getUsername());
                 assertEquals(dataSource.getPassword(), expectedDataSource.getPassword());
-                
+
             }));
         });
     }
-    
+
+    @Test
+    void externalDatasourceNormallyForPostgresql() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setProperty(PersistenceConstant.DATASOURCE_PLATFORM_PROPERTY, PersistenceConstant.POSTGRESQL);
+        environment.setProperty("db.num", "1");
+        environment.setProperty("db.user", USERNAME);
+        environment.setProperty("db.password", PASSWORD);
+        environment.setProperty("db.url.0", POSTGRESQL_JDBC_URL);
+        List<HikariDataSource> dataSources = new ExternalDataSourceProperties().build(environment,
+                dataSource -> assertEquals("org.postgresql.Driver", dataSource.getDriverClassName()));
+        assertEquals(1, dataSources.size());
+    }
+
+    @Test
+    void externalDatasourceUseConfiguredDriverClassName() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setProperty(PersistenceConstant.DATASOURCE_PLATFORM_PROPERTY, PersistenceConstant.POSTGRESQL);
+        environment.setProperty("db.num", "1");
+        environment.setProperty("db.user", USERNAME);
+        environment.setProperty("db.password", PASSWORD);
+        environment.setProperty("db.url.0", POSTGRESQL_JDBC_URL);
+        environment.setProperty("db.pool.config.driverClassName",
+                "com.alibaba.nacos.persistence.datasource.mock.MockDriver");
+        List<HikariDataSource> dataSources = new ExternalDataSourceProperties().build(environment,
+                dataSource -> assertEquals("com.alibaba.nacos.persistence.datasource.mock.MockDriver",
+                        dataSource.getDriverClassName()));
+        assertEquals(1, dataSources.size());
+    }
+
 }

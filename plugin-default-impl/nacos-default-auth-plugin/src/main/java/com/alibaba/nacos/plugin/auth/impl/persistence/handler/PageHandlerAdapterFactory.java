@@ -19,6 +19,7 @@ package com.alibaba.nacos.plugin.auth.impl.persistence.handler;
 import com.alibaba.nacos.plugin.auth.impl.persistence.handler.support.DefaultPageHandlerAdapter;
 import com.alibaba.nacos.plugin.auth.impl.persistence.handler.support.DerbyPageHandlerAdapter;
 import com.alibaba.nacos.plugin.auth.impl.persistence.handler.support.MysqlPageHandlerAdapter;
+import com.alibaba.nacos.plugin.auth.impl.persistence.handler.support.PostgresqlPageHandlerAdapter;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -47,8 +48,8 @@ public class PageHandlerAdapterFactory {
     }
 
     private PageHandlerAdapterFactory() {
-        List<PageHandlerAdapter> handlerAdapters = new ArrayList<>(3);
-        Map<String, PageHandlerAdapter> handlerAdapterMap = new HashMap<>(3);
+        List<PageHandlerAdapter> handlerAdapters = new ArrayList<>(4);
+        Map<String, PageHandlerAdapter> handlerAdapterMap = new HashMap<>(4);
         Consumer<PageHandlerAdapter> addHandlerAdapter = handlerAdapter -> {
             handlerAdapters.add(handlerAdapter);
             handlerAdapterMap.put(handlerAdapter.getClass().getName(), handlerAdapter);
@@ -57,6 +58,8 @@ public class PageHandlerAdapterFactory {
         addHandlerAdapter.accept(new MysqlPageHandlerAdapter());
         // DerbyPageHandlerAdapter
         addHandlerAdapter.accept(new DerbyPageHandlerAdapter());
+        // PostgresqlPageHandlerAdapter
+        addHandlerAdapter.accept(new PostgresqlPageHandlerAdapter());
         // DefaultPageHandlerAdapter
         addHandlerAdapter.accept(new DefaultPageHandlerAdapter());
         this.handlerAdapters = Collections.unmodifiableList(handlerAdapters);

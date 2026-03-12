@@ -17,6 +17,7 @@
 package com.alibaba.nacos.plugin.auth.impl.persistence;
 
 import com.alibaba.nacos.persistence.configuration.DatasourceConfiguration;
+import com.alibaba.nacos.persistence.constants.PersistenceConstant;
 import com.alibaba.nacos.persistence.datasource.DataSourceService;
 import com.alibaba.nacos.persistence.datasource.DynamicDataSource;
 import com.alibaba.nacos.api.model.Page;
@@ -30,12 +31,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -44,19 +48,19 @@ import static org.mockito.Mockito.when;
 // todo remove this
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ExternalRolePersistServiceImplTest {
-    
+
     @Mock
     private JdbcTemplate jdbcTemplate;
-    
+
     @Mock
     private DataSourceService dataSourceService;
-    
+
     private boolean embeddedStorageCache;
-    
+
     private DataSourceService dataSourceServiceCache;
-    
+
     private ExternalRolePersistServiceImpl externalRolePersistService;
-    
+
     @BeforeEach
     void setUp() throws Exception {
         externalRolePersistService = new ExternalRolePersistServiceImpl();
@@ -70,7 +74,7 @@ class ExternalRolePersistServiceImplTest {
         datasourceField.set(DynamicDataSource.getInstance(), dataSourceService);
         externalRolePersistService.init();
     }
-    
+
     @AfterEach
     void tearDown() throws NoSuchFieldException, IllegalAccessException {
         DatasourceConfiguration.setEmbeddedStorage(embeddedStorageCache);
@@ -78,45 +82,60 @@ class ExternalRolePersistServiceImplTest {
         datasourceField.setAccessible(true);
         datasourceField.set(DynamicDataSource.getInstance(), dataSourceServiceCache);
     }
-    
+
     @Test
     void testGetRoles() {
         Page<RoleInfo> roles = externalRolePersistService.getRoles(1, 10);
-        
+
         assertNotNull(roles);
     }
-    
+
     @Test
     void testGetRolesByUserName() {
         Page<RoleInfo> userName = externalRolePersistService.getRolesByUserNameAndRoleName("userName", "roleName", 1, 10);
         assertNotNull(userName);
     }
-    
+
     @Test
     void testAddRole() {
         externalRolePersistService.addRole("role", "userName");
-        
+
         String sql = "INSERT INTO roles (role, username) VALUES (?, ?)";
         Mockito.verify(jdbcTemplate).update(sql, "role", "userName");
     }
-    
+
     @Test
     void testDeleteRole() {
-        
+
         externalRolePersistService.deleteRole("role");
         String sql = "DELETE FROM roles WHERE role=?";
         Mockito.verify(jdbcTemplate).update(sql, "role");
-        
+
         externalRolePersistService.deleteRole("role", "userName");
         String sql2 = "DELETE FROM roles WHERE role=? AND username=?";
         Mockito.verify(jdbcTemplate).update(sql2, "role", "userName");
-        
+
     }
-    
+
     @Test
     void testFindRolesLikeRoleName() {
         List<String> role = externalRolePersistService.findRolesLikeRoleName("role");
-        
+
         assertEquals(0, role.size());
+    }
+
+    @Test
+    void testGetRolesForPostgresql() {
+        ReflectionTestUtils.setField(externalRolePersistService, "dataSourceType", PersistenceConstant.POSTGRESQL);
+        when(jdbcTemplate.queryForObject(any(), any(), eq(Integer.class))).thenReturn(1);
+        String expectedSql = "SELECT role,username FROM roles WHERE  1=1  OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        when(jdbcTemplate.query(eq(expectedSql), aryEq(new Object[] {0, 10}),
+                any(org.springframework.jdbc.core.RowMapper.class))).thenReturn(new ArrayList<>());
+
+        Page<RoleInfo> roles = externalRolePersistService.getRoles(1, 10);
+
+        assertNotNull(roles);
+        Mockito.verify(jdbcTemplate).query(eq(expectedSql), aryEq(new Object[] {0, 10}),
+                any(org.springframework.jdbc.core.RowMapper.class));
     }
 }

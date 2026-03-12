@@ -17,7 +17,7 @@
 package com.alibaba.nacos.config.server.service.dump.disk;
 
 import com.alibaba.nacos.api.exception.runtime.NacosRuntimeException;
-import org.junit.jupiter.api.BeforeEach;
+import com.alibaba.nacos.common.pathencoder.PathEncoderManager;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -30,17 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ConfigRawDiskServiceTest {
-    
-    private String cachedOsName;
-    
-    @BeforeEach
-    void setUp() throws Exception {
-        cachedOsName = System.getProperty("os.name");
-    }
-    
-    private boolean isWindows() {
-        return cachedOsName.toLowerCase().startsWith("win");
-    }
     
     /**
      * 测试获取文件路径.
@@ -59,9 +48,9 @@ class ConfigRawDiskServiceTest {
         String lastSegment = path.getFileName().toString();
         String secondLastSegment = parent.getFileName().toString();
         String thirdLastSegment = grandParent.getFileName().toString();
-        assertEquals(isWindows() ? "aaaa-dsaknkf" : thirdLastSegment, thirdLastSegment);
-        assertEquals(isWindows() ? "aaaa.dsaknkf" : secondLastSegment, secondLastSegment);
-        assertEquals(isWindows() ? "aaaa%A5%dsaknkf" : lastSegment, lastSegment);
+        assertEquals(PathEncoderManager.getInstance().encode("aaaa:dsaknkf"), thirdLastSegment);
+        assertEquals(PathEncoderManager.getInstance().encode("aaaa.dsaknkf"), secondLastSegment);
+        assertEquals(PathEncoderManager.getInstance().encode("aaaa-dsaknkf"), lastSegment);
     }
     
     @Test
@@ -90,11 +79,11 @@ class ConfigRawDiskServiceTest {
         String fourthLastSegment = grand2Parent.getFileName().toString();
         assertEquals(fourthLastSegment, "tenant1234");
         String thirdLastSegment = grandParent.getFileName().toString();
-        assertEquals(isWindows() ? "aaaa-dsaknkf" : thirdLastSegment, "group3456");
+        assertEquals(PathEncoderManager.getInstance().encode("group3456"), thirdLastSegment);
         String secondLastSegment = parent.getFileName().toString();
-        assertEquals(isWindows() ? "aaaa-dsaknkf" : secondLastSegment, "data345678");
+        assertEquals(PathEncoderManager.getInstance().encode("data345678"), secondLastSegment);
         String lastSegment = path.getFileName().toString();
-        assertEquals(isWindows() ? "aaaa-dsaknkf" : lastSegment, "graynem4567");
+        assertEquals("graynem4567", lastSegment);
         
     }
     

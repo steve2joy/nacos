@@ -343,6 +343,7 @@ public class NamingFuzzyWatchServiceListHolderTest {
         NamingFuzzyWatchChangeNotifyRequest namingFuzzyWatchChangeNotifyRequest = new NamingFuzzyWatchChangeNotifyRequest(
                 serviceKey, ADD_SERVICE);
         namingFuzzyWatchNotifyRequestHandler.requestReply(namingFuzzyWatchChangeNotifyRequest, connection);
+        waitForWatcherAttempts(watcherFlag, 1);
         //notify 1, fail
         namingFuzzyWatchContext.syncFuzzyWatchers();
         //notify 2,success
@@ -366,5 +367,18 @@ public class NamingFuzzyWatchServiceListHolderTest {
                 }
             });
         });
+    }
+
+    private void waitForWatcherAttempts(AtomicInteger watcherFlag, int expectedAttempts) {
+        long deadline = System.currentTimeMillis() + 1000L;
+        while (System.currentTimeMillis() < deadline && watcherFlag.get() < expectedAttempts) {
+            try {
+                Thread.sleep(50L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        Assertions.assertEquals(expectedAttempts, watcherFlag.get());
     }
 }

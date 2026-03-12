@@ -33,6 +33,7 @@ import java.nio.file.Paths;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -105,9 +106,11 @@ class DiskUtilsTest {
     @Test
     void testTouchWithIllegalFileName2() throws IOException {
         String fileName = UUID.randomUUID().toString();
-        File expectedFile = Paths.get("/", fileName).toFile();
+        Path rootPath = Paths.get(EnvUtil.getNacosHome()).toAbsolutePath().getRoot();
+        assertNotNull(rootPath);
+        File expectedFile = rootPath.resolve(fileName).toFile();
         assertFalse(expectedFile.exists());
-        DiskUtils.touch("", "/" + fileName);
+        assertDoesNotThrow(() -> DiskUtils.touch("", "/" + fileName));
         assertFalse(expectedFile.exists());
         expectedFile.deleteOnExit();
     }

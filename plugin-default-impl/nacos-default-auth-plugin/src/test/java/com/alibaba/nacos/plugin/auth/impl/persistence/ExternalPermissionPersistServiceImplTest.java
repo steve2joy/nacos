@@ -17,6 +17,7 @@
 package com.alibaba.nacos.plugin.auth.impl.persistence;
 
 import com.alibaba.nacos.persistence.configuration.DatasourceConfiguration;
+import com.alibaba.nacos.persistence.constants.PersistenceConstant;
 import com.alibaba.nacos.persistence.datasource.DataSourceService;
 import com.alibaba.nacos.persistence.datasource.DynamicDataSource;
 import com.alibaba.nacos.api.model.Page;
@@ -30,10 +31,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -42,19 +46,19 @@ import static org.mockito.Mockito.when;
 // todo remove this
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ExternalPermissionPersistServiceImplTest {
-    
+
     @Mock
     private JdbcTemplate jdbcTemplate;
-    
+
     @Mock
     private DataSourceService dataSourceService;
-    
+
     private boolean embeddedStorageCache;
-    
+
     private DataSourceService dataSourceServiceCache;
-    
+
     private ExternalPermissionPersistServiceImpl externalPermissionPersistService;
-    
+
     @BeforeEach
     void setUp() throws Exception {
         externalPermissionPersistService = new ExternalPermissionPersistServiceImpl();
@@ -68,7 +72,7 @@ class ExternalPermissionPersistServiceImplTest {
         datasourceField.set(DynamicDataSource.getInstance(), dataSourceService);
         externalPermissionPersistService.init();
     }
-    
+
     @AfterEach
     void tearDown() throws NoSuchFieldException, IllegalAccessException {
         DatasourceConfiguration.setEmbeddedStorage(embeddedStorageCache);
@@ -76,26 +80,41 @@ class ExternalPermissionPersistServiceImplTest {
         datasourceField.setAccessible(true);
         datasourceField.set(DynamicDataSource.getInstance(), dataSourceServiceCache);
     }
-    
+
     @Test
     void testGetPermissions() {
         Page<PermissionInfo> role = externalPermissionPersistService.getPermissions("role", 1, 10);
         assertNotNull(role);
     }
-    
+
     @Test
     void testAddPermission() {
         String sql = "INSERT INTO permissions (role, resource, action) VALUES (?, ?, ?)";
         externalPermissionPersistService.addPermission("role", "resource", "action");
-        
+
         Mockito.verify(jdbcTemplate).update(sql, "role", "resource", "action");
     }
-    
+
     @Test
     void testDeletePermission() {
         String sql = "DELETE FROM permissions WHERE role=? AND resource=? AND action=?";
         externalPermissionPersistService.deletePermission("role", "resource", "action");
-        
+
         Mockito.verify(jdbcTemplate).update(sql, "role", "resource", "action");
+    }
+
+    @Test
+    void testGetPermissionsForPostgresql() {
+        ReflectionTestUtils.setField(externalPermissionPersistService, "dataSourceType", PersistenceConstant.POSTGRESQL);
+        when(jdbcTemplate.queryForObject(any(), any(), eq(Integer.class))).thenReturn(1);
+        String expectedSql = "SELECT role,resource,action FROM permissions WHERE  role= ?  OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        when(jdbcTemplate.query(eq(expectedSql), aryEq(new Object[] {"role", 0, 10}),
+                any(org.springframework.jdbc.core.RowMapper.class))).thenReturn(new ArrayList<>());
+
+        Page<PermissionInfo> role = externalPermissionPersistService.getPermissions("role", 1, 10);
+
+        assertNotNull(role);
+        Mockito.verify(jdbcTemplate).query(eq(expectedSql), aryEq(new Object[] {"role", 0, 10}),
+                any(org.springframework.jdbc.core.RowMapper.class));
     }
 }

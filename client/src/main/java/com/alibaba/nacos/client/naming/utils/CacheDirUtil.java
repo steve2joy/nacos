@@ -19,7 +19,7 @@ package com.alibaba.nacos.client.naming.utils;
 import com.alibaba.nacos.api.PropertyKeyConst;
 import com.alibaba.nacos.common.utils.StringUtils;
 
-import java.io.File;
+import java.nio.file.Paths;
 
 import com.alibaba.nacos.client.env.NacosClientProperties;
 
@@ -48,24 +48,16 @@ public class CacheDirUtil {
      * @return
      */
     public static String initCacheDir(String namespace, NacosClientProperties properties) {
-        
         String jmSnapshotPath = properties.getProperty(JM_SNAPSHOT_PATH_PROPERTY);
-        
-        String namingCacheRegistryDir = "";
-        if (properties.getProperty(PropertyKeyConst.NAMING_CACHE_REGISTRY_DIR) != null) {
-            namingCacheRegistryDir =
-                    File.separator + properties.getProperty(PropertyKeyConst.NAMING_CACHE_REGISTRY_DIR);
-        }
-        
-        if (!StringUtils.isBlank(jmSnapshotPath)) {
-            cacheDir = jmSnapshotPath + File.separator + FILE_PATH_NACOS + namingCacheRegistryDir + File.separator
-                    + FILE_PATH_NAMING + File.separator + namespace;
+        String rootDir = StringUtils.isBlank(jmSnapshotPath) ? properties.getProperty(USER_HOME_PROPERTY)
+                : jmSnapshotPath;
+        String namingCacheRegistryDir = properties.getProperty(PropertyKeyConst.NAMING_CACHE_REGISTRY_DIR);
+        if (StringUtils.isBlank(namingCacheRegistryDir)) {
+            cacheDir = Paths.get(rootDir, FILE_PATH_NACOS, FILE_PATH_NAMING, namespace).toString();
         } else {
-            cacheDir =
-                    properties.getProperty(USER_HOME_PROPERTY) + File.separator + FILE_PATH_NACOS + namingCacheRegistryDir
-                            + File.separator + FILE_PATH_NAMING + File.separator + namespace;
+            cacheDir = Paths.get(rootDir, FILE_PATH_NACOS, namingCacheRegistryDir, FILE_PATH_NAMING, namespace)
+                    .toString();
         }
-        
         return cacheDir;
     }
     

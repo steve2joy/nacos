@@ -18,9 +18,6 @@ package com.alibaba.nacos.client.utils;
 
 import com.alibaba.nacos.client.constant.Constants;
 import com.alibaba.nacos.client.env.NacosClientProperties;
-import com.alibaba.nacos.common.utils.StringUtils;
-
-import java.io.File;
 
 /**
  * appName util.
@@ -78,10 +75,24 @@ public class AppNameUtils {
         }
         
         if (serverHome != null && serverHome.startsWith(LINUX_ADMIN_HOME)) {
-            return StringUtils.substringBetween(serverHome, LINUX_ADMIN_HOME, File.separator);
+            String subPath = serverHome.substring(LINUX_ADMIN_HOME.length());
+            int separatorIndex = findSeparatorIndex(subPath);
+            return separatorIndex < 0 ? subPath : subPath.substring(0, separatorIndex);
         }
-        
+
         return null;
+    }
+
+    private static int findSeparatorIndex(String path) {
+        int unixSeparatorIndex = path.indexOf('/');
+        int windowsSeparatorIndex = path.indexOf('\\');
+        if (unixSeparatorIndex < 0) {
+            return windowsSeparatorIndex;
+        }
+        if (windowsSeparatorIndex < 0) {
+            return unixSeparatorIndex;
+        }
+        return Math.min(unixSeparatorIndex, windowsSeparatorIndex);
     }
     
     private static String getServerType() {

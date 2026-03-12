@@ -42,6 +42,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.lang.management.OperatingSystemMXBean;
 import java.net.URISyntaxException;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -74,6 +75,7 @@ class EnvUtilTest {
     void before() {
         systemBeanManagerMocked = Mockito.mockStatic(OperatingSystemBeanManager.class);
         environment = new MockEnvironment();
+        resetEnvUtilState();
         EnvUtil.setEnvironment(environment);
     }
     
@@ -83,6 +85,18 @@ class EnvUtilTest {
             systemBeanManagerMocked.close();
         }
         EnvUtil.setEnvironment(null);
+        resetEnvUtilState();
+    }
+
+    private void resetEnvUtilState() {
+        EnvUtil.setLocalAddress(null);
+        EnvUtil.setPort(-1);
+        EnvUtil.setContextPath(null);
+        EnvUtil.setIsStandalone(null);
+        EnvUtil.setConfPath(null);
+        EnvUtil.setNacosHomePath(null);
+        ReflectionTestUtils.setField(EnvUtil.class, "functionModeType", null);
+        ReflectionTestUtils.setField(EnvUtil.class, "nacosTmpDir", null);
     }
     
     @Test
@@ -249,13 +263,13 @@ class EnvUtilTest {
     
     @Test
     void testGetNacosTmpDir() {
-        assertEquals(EnvUtil.getNacosHome() + "/data/tmp", EnvUtil.getNacosTmpDir());
+        assertEquals(Paths.get(EnvUtil.getNacosHome(), "data", "tmp").toString(), EnvUtil.getNacosTmpDir());
     }
     
     @Test
     void testGetNacosHome() {
         try {
-            assertEquals(System.getProperty("user.home") + "/nacos", EnvUtil.getNacosHome());
+            assertEquals(Paths.get(System.getProperty("user.home"), "nacos").toString(), EnvUtil.getNacosHome());
             EnvUtil.setNacosHomePath(null);
             System.setProperty(EnvUtil.NACOS_HOME_KEY, "/home/admin/nacos");
             assertEquals("/home/admin/nacos", EnvUtil.getNacosHome());
@@ -299,7 +313,7 @@ class EnvUtilTest {
     @Test
     void testGetConfPath() {
         try {
-            assertEquals(EnvUtil.getNacosHome() + "/conf", EnvUtil.getConfPath());
+            assertEquals(Paths.get(EnvUtil.getNacosHome(), "conf").toString(), EnvUtil.getConfPath());
             EnvUtil.setConfPath("/tmp/nacos/conf");
             assertEquals("/tmp/nacos/conf", EnvUtil.getConfPath());
         } finally {
@@ -309,7 +323,8 @@ class EnvUtilTest {
     
     @Test
     void testGetClusterConfFilePath() {
-        assertEquals(EnvUtil.getNacosHome() + "/conf/cluster.conf", EnvUtil.getClusterConfFilePath());
+        assertEquals(Paths.get(EnvUtil.getNacosHome(), "conf", "cluster.conf").toString(),
+                EnvUtil.getClusterConfFilePath());
     }
     
     @Test

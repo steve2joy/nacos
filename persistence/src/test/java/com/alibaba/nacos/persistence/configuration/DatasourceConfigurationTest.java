@@ -115,7 +115,7 @@ class DatasourceConfigurationTest {
     
     @Test
     void testInitializeForPgSqlForStandaloneMode() {
-        environment.setProperty(PersistenceConstant.DATASOURCE_PLATFORM_PROPERTY, "postgresql");
+        environment.setProperty(PersistenceConstant.DATASOURCE_PLATFORM_PROPERTY, PersistenceConstant.POSTGRESQL);
         datasourceConfiguration.initialize(context);
         assertFalse(DatasourceConfiguration.isEmbeddedStorage());
         assertTrue(DatasourceConfiguration.isUseExternalDb());
@@ -125,7 +125,7 @@ class DatasourceConfigurationTest {
     void testInitializeForPgSqlForClusterMode() {
         EnvUtil.setIsStandalone(false);
         DatasourceConfiguration.embeddedStorage = false;
-        environment.setProperty(PersistenceConstant.DATASOURCE_PLATFORM_PROPERTY, "postgresql");
+        environment.setProperty(PersistenceConstant.DATASOURCE_PLATFORM_PROPERTY, PersistenceConstant.POSTGRESQL);
         datasourceConfiguration.initialize(context);
         assertFalse(DatasourceConfiguration.isEmbeddedStorage());
         assertTrue(DatasourceConfiguration.isUseExternalDb());

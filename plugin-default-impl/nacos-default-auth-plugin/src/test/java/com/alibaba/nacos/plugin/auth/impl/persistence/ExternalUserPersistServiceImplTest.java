@@ -17,6 +17,7 @@
 package com.alibaba.nacos.plugin.auth.impl.persistence;
 
 import com.alibaba.nacos.persistence.configuration.DatasourceConfiguration;
+import com.alibaba.nacos.persistence.constants.PersistenceConstant;
 import com.alibaba.nacos.persistence.datasource.DataSourceService;
 import com.alibaba.nacos.persistence.datasource.DynamicDataSource;
 import com.alibaba.nacos.api.model.Page;
@@ -30,13 +31,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -45,19 +49,19 @@ import static org.mockito.Mockito.when;
 // todo remove this
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ExternalUserPersistServiceImplTest {
-    
+
     @Mock
     private JdbcTemplate jdbcTemplate;
-    
+
     @Mock
     private DataSourceService dataSourceService;
-    
+
     private boolean embeddedStorageCache;
-    
+
     private DataSourceService dataSourceServiceCache;
-    
+
     private ExternalUserPersistServiceImpl externalUserPersistService;
-    
+
     @BeforeEach
     void setUp() throws Exception {
         externalUserPersistService = new ExternalUserPersistServiceImpl();
@@ -71,7 +75,7 @@ class ExternalUserPersistServiceImplTest {
         datasourceField.set(DynamicDataSource.getInstance(), dataSourceService);
         externalUserPersistService.init();
     }
-    
+
     @AfterEach
     void tearDown() throws NoSuchFieldException, IllegalAccessException {
         DatasourceConfiguration.setEmbeddedStorage(embeddedStorageCache);
@@ -79,49 +83,65 @@ class ExternalUserPersistServiceImplTest {
         datasourceField.setAccessible(true);
         datasourceField.set(DynamicDataSource.getInstance(), dataSourceServiceCache);
     }
-    
+
     @Test
     void testCreateUser() {
         externalUserPersistService.createUser("username", "password");
-        
+
         String sql = "INSERT INTO users (username, password, enabled) VALUES (?, ?, ?)";
         Mockito.verify(jdbcTemplate).update(sql, "username", "password", true);
     }
-    
+
     @Test
     void testDeleteUser() {
         externalUserPersistService.deleteUser("username");
-        
+
         String sql = "DELETE FROM users WHERE username=?";
         Mockito.verify(jdbcTemplate).update(sql, "username");
     }
-    
+
     @Test
     void testUpdateUserPassword() {
         externalUserPersistService.updateUserPassword("username", "password");
-        
+
         String sql = "UPDATE users SET password = ? WHERE username=?";
         Mockito.verify(jdbcTemplate).update(sql, "password", "username");
     }
-    
+
     @Test
     void testFindUserByUsername() {
         User username = externalUserPersistService.findUserByUsername("username");
-        
+
         assertNull(username);
     }
-    
+
     @Test
     void testGetUsers() {
         Page<User> users = externalUserPersistService.getUsers(1, 10, "nacos");
-        
+
         assertNotNull(users);
     }
-    
+
     @Test
     void testFindUserLikeUsername() {
         List<String> username = externalUserPersistService.findUserLikeUsername("username");
-        
+
         assertEquals(0, username.size());
+    }
+
+    @Test
+    void testGetUsersForPostgresql() {
+        ReflectionTestUtils.setField(externalUserPersistService, "dataSourceType", PersistenceConstant.POSTGRESQL);
+        when(jdbcTemplate.queryForObject(any(), any(), eq(Integer.class))).thenReturn(1);
+        String expectedSql = "SELECT username,password FROM users  WHERE 1 = 1  AND username = ?  OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        when(jdbcTemplate.query(eq(expectedSql), aryEq(new Object[] {"nacos", 0, 10}),
+                any(org.springframework.jdbc.core.RowMapper.class)))
+                .thenReturn(new ArrayList<>());
+
+        Page<User> users = externalUserPersistService.getUsers(1, 10, "nacos");
+
+        assertNotNull(users);
+        Mockito.verify(jdbcTemplate).query(eq(expectedSql), aryEq(new Object[] {"nacos", 0, 10}),
+                any(org.springframework.jdbc.core.RowMapper.class));
     }
 }

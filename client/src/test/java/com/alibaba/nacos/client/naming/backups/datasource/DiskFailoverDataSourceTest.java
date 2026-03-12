@@ -23,7 +23,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import java.net.URISyntaxException;
+import java.nio.file.Paths;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,8 +48,8 @@ class DiskFailoverDataSourceTest {
     }
     
     @Test
-    void testGetSwitchForFailoverDisabled() throws NoSuchFieldException, IllegalAccessException {
-        String dir = DiskFailoverDataSourceTest.class.getClassLoader().getResource("failover_test/disabled").getPath();
+    void testGetSwitchForFailoverDisabled() throws NoSuchFieldException, IllegalAccessException, URISyntaxException {
+        String dir = getFailoverDir("failover_test/disabled");
         injectFailOverDir(dir);
         assertFalse(dataSource.getSwitch().getEnabled());
         Map<String, FailoverData> actual = dataSource.getFailoverData();
@@ -54,8 +57,8 @@ class DiskFailoverDataSourceTest {
     }
     
     @Test
-    void testGetSwitchForFailoverEnabled() throws NoSuchFieldException, IllegalAccessException {
-        String dir = DiskFailoverDataSourceTest.class.getClassLoader().getResource("failover_test/enabled").getPath();
+    void testGetSwitchForFailoverEnabled() throws NoSuchFieldException, IllegalAccessException, URISyntaxException {
+        String dir = getFailoverDir("failover_test/enabled");
         injectFailOverDir(dir);
         assertTrue(dataSource.getSwitch().getEnabled());
         Map<String, FailoverData> actual = dataSource.getFailoverData();
@@ -79,16 +82,18 @@ class DiskFailoverDataSourceTest {
     }
     
     @Test
-    void testGetSwitchForFailoverEnabledKeep() throws NoSuchFieldException, IllegalAccessException {
-        String dir = DiskFailoverDataSourceTest.class.getClassLoader().getResource("failover_test/enabled").getPath();
+    void testGetSwitchForFailoverEnabledKeep()
+            throws NoSuchFieldException, IllegalAccessException, URISyntaxException {
+        String dir = getFailoverDir("failover_test/enabled");
         injectFailOverDir(dir);
         assertTrue(dataSource.getSwitch().getEnabled());
         assertTrue(dataSource.getSwitch().getEnabled());
     }
     
     @Test
-    void testGetSwitchForFailoverDisabledKeep() throws NoSuchFieldException, IllegalAccessException {
-        String dir = DiskFailoverDataSourceTest.class.getClassLoader().getResource("failover_test/disabled").getPath();
+    void testGetSwitchForFailoverDisabledKeep()
+            throws NoSuchFieldException, IllegalAccessException, URISyntaxException {
+        String dir = getFailoverDir("failover_test/disabled");
         injectFailOverDir(dir);
         assertFalse(dataSource.getSwitch().getEnabled());
         assertFalse(dataSource.getSwitch().getEnabled());
@@ -98,5 +103,10 @@ class DiskFailoverDataSourceTest {
     void testGetSwitchWithException() throws NoSuchFieldException, IllegalAccessException {
         injectFailOverDir("invalid\\0path");
         assertFalse(dataSource.getSwitch().getEnabled());
+    }
+
+    private String getFailoverDir(String path) throws URISyntaxException {
+        return Paths.get(Objects.requireNonNull(
+                DiskFailoverDataSourceTest.class.getClassLoader().getResource(path)).toURI()).toString();
     }
 }

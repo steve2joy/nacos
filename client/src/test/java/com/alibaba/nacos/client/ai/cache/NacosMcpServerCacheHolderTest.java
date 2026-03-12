@@ -19,6 +19,7 @@ package com.alibaba.nacos.client.ai.cache;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -232,7 +233,7 @@ class NacosMcpServerCacheHolderTest {
         mcpServerDetailInfo.getVersionDetail().setVersion("1.0.0");
         when(aiGrpcClient.queryMcpServer("test", "1.0.0")).thenReturn(mcpServerDetailInfo);
         cacheHolder.addMcpServerUpdateTask("test", "1.0.0");
-        TimeUnit.MILLISECONDS.sleep(110);
+        waitUntil(() -> cacheHolder.getMcpServer("test", "1.0.0") != null, 1000L);
         assertNotNull(cacheHolder.getMcpServer("test", "1.0.0"));
         cacheHolder.removeMcpServerUpdateTask("test", "1.0.0");
         TimeUnit.MILLISECONDS.sleep(110);
@@ -269,5 +270,16 @@ class NacosMcpServerCacheHolderTest {
         public Class<? extends Event> subscribeType() {
             return McpServerChangedEvent.class;
         }
+    }
+
+    private void waitUntil(BooleanSupplier condition, long timeoutMillis) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (System.currentTimeMillis() < deadline) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            TimeUnit.MILLISECONDS.sleep(20L);
+        }
+        fail("Condition was not met within " + timeoutMillis + " ms.");
     }
 }

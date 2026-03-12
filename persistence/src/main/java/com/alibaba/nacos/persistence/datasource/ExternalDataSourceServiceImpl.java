@@ -20,6 +20,7 @@ import com.alibaba.nacos.common.utils.ConvertUtils;
 import com.alibaba.nacos.common.utils.InternetAddressUtil;
 import com.alibaba.nacos.common.utils.StringUtils;
 import com.alibaba.nacos.persistence.configuration.DatasourceConfiguration;
+import com.alibaba.nacos.persistence.constants.PersistenceConstant;
 import com.alibaba.nacos.persistence.monitor.DatasourceMetrics;
 import com.alibaba.nacos.persistence.utils.ConnectionCheckUtil;
 import com.alibaba.nacos.persistence.utils.DatasourcePlatformUtil;
@@ -30,7 +31,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -175,16 +175,15 @@ public class ExternalDataSourceServiceImpl implements DataSourceService {
         testMasterWritableJt.setDataSource(jt.getDataSource());
         // Prevent the login interface from being too long because the main library is not available
         testMasterWritableJt.setQueryTimeout(1);
-        String sql = " SELECT @@read_only ";
         
         try {
-            Integer result = testMasterWritableJt.queryForObject(sql, Integer.class);
-            if (result == null) {
-                return false;
-            } else {
-                return result == 0;
+            if (PersistenceConstant.POSTGRESQL.equalsIgnoreCase(dataSourceType)) {
+                Boolean result = testMasterWritableJt.queryForObject(" SELECT pg_is_in_recovery() ", Boolean.class);
+                return Boolean.FALSE.equals(result);
             }
-        } catch (CannotGetJdbcConnectionException e) {
+            Integer result = testMasterWritableJt.queryForObject(" SELECT @@read_only ", Integer.class);
+            return result != null && result == 0;
+        } catch (DataAccessException e) {
             LOGGER.error("[db-error] " + e, e);
             return false;
         }
